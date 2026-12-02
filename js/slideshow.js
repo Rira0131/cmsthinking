@@ -197,8 +197,15 @@ function closeSlideLightbox() {
 }
 
 // 유튜브/Vimeo URL → 임베드 URL. 변환 불가능한 URL은 null 반환.
+// 교안 첨부파일 등 직접 재생 가능한 영상 파일 주소(mp4, webm 등)인지 확인
+function _isDirectVideoUrl(url) {
+  return /\.(mp4|m4v|webm|ogv|mov)(\?|#|$)/i.test(String(url || ''));
+}
+
 function _videoEmbedUrl(url) {
   if (!url) return null;
+  // 영상 파일 주소는 그대로 반환 — openSlideVideo에서 <video>로 재생
+  if (_isDirectVideoUrl(url)) return String(url);
   const ytMatch = String(url).match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{6,15})/);
   if (ytMatch) return `https://www.youtube.com/embed/${ytMatch[1]}?autoplay=1&rel=0&modestbranding=1`;
   const vmMatch = String(url).match(/vimeo\.com\/(\d+)/);
@@ -218,11 +225,43 @@ function _firstEmbeddableLinkOnCurrentSlide() {
   return _embedUrlsOnCurrentSlide()[0] || null;
 }
 
+// 영상 파일(mp4 등)을 재생할 <video> 요소. 처음 필요할 때 영상 모달 안에 만든다.
+function _slideVideoEl() {
+  let v = document.getElementById('slide-video-el');
+  if (!v) {
+    const iframe = document.getElementById('slide-video-iframe');
+    if (!iframe) return null;
+    v = document.createElement('video');
+    v.id = 'slide-video-el';
+    v.controls = true;
+    v.playsInline = true;
+    v.style.cssText = 'width:100%;height:100%;background:#000;display:none';
+    iframe.parentNode.insertBefore(v, iframe);
+  }
+  return v;
+}
+
 function openSlideVideo(embedUrl) {
   const modal = document.getElementById('slide-video-modal');
   const iframe = document.getElementById('slide-video-iframe');
   if (!modal || !iframe) return;
-  iframe.src = embedUrl;
+  if (_isDirectVideoUrl(embedUrl)) {
+    // 영상 파일: iframe 대신 <video>로 재생
+    const v = _slideVideoEl();
+    iframe.src = '';
+    iframe.style.display = 'none';
+    v.style.display = 'block';
+    v.src = embedUrl;
+    v.muted = false;
+    const p = v.play();
+    // 브라우저가 소리 있는 자동 재생을 막으면 음소거로 다시 재생 (소리는 영상 컨트롤에서 켤 수 있음)
+    if (p && p.catch) p.catch(() => { v.muted = true; v.play().catch(() => {}); });
+  } else {
+    const v = document.getElementById('slide-video-el');
+    if (v) { v.pause(); v.removeAttribute('src'); v.load(); v.style.display = 'none'; }
+    iframe.style.display = '';
+    iframe.src = embedUrl;
+  }
   modal.classList.add('open');
   _videoModalOpen = true;
 }
@@ -232,6 +271,8 @@ function closeSlideVideo() {
   const iframe = document.getElementById('slide-video-iframe');
   if (!modal || !iframe) return;
   iframe.src = '';   // 영상 즉시 정지
+  const v = document.getElementById('slide-video-el');
+  if (v) { v.pause(); v.removeAttribute('src'); v.load(); }
   modal.classList.remove('open');
   _videoModalOpen = false;
 }
