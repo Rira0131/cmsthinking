@@ -245,6 +245,9 @@ function openSlideVideo(embedUrl) {
   const modal = document.getElementById('slide-video-modal');
   const iframe = document.getElementById('slide-video-iframe');
   if (!modal || !iframe) return;
+  // 클릭으로 연 영상도 진행 순서에 반영 — 다음 키를 누르면 그다음 영상이 열리게
+  const vidIdx = _embedUrlsOnCurrentSlide().indexOf(embedUrl);
+  if (vidIdx >= 0) _slideVideoIdx.set(_slideIdx, vidIdx);
   if (_isDirectVideoUrl(embedUrl)) {
     // 영상 파일: iframe 대신 <video>로 재생
     const v = _slideVideoEl();
